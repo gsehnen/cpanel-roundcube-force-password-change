@@ -1,0 +1,11 @@
+<?php
+
+// Copie para config.inc.php apenas se quiser mudar o padrão.
+// %h = home do usuário cPanel, %d = domínio, %l = caixa (parte antes do @)
+
+// Arquivo de marcação da conta (contém o hash da senha no momento da marcação)
+$config['force_password_change_path'] = '%h/etc/%d/.force_pw_%l';
+
+// Arquivo de senhas do domínio no cPanel (linhas "caixa:hash:..."),
+// usado para perceber troca de senha feita fora do Roundcube
+$config['force_password_change_shadow'] = '%h/etc/%d/shadow';

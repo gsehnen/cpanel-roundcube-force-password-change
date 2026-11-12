@@ -1,0 +1,92 @@
+#!/bin/bash
+# Marca/desmarca contas de e-mail do cPanel para troca obrigatória de senha no Roundcube
+#
+#   force-pw add    exemplo@dominio.com   # marca
+#   force-pw remove exemplo@dominio.com   # desmarca
+#   force-pw status exemplo@dominio.com   # mostra se está marcada
+#   force-pw list                         # lista todas as contas marcadas
+set -euo pipefail
+
+die()   { echo "Erro: $*" >&2; exit 1; }
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "Rode como root"
+
+home_of() { getent passwd "$1" | cut -d: -f6; }
+
+resolve() {
+    local email="${1,,}"
+    [[ "$email" == *@* ]] || die "Informe o e-mail completo (exemplo@dominio.com)"
+    LOCAL="${email%@*}"
+    DOMAIN="${email#*@}"
+    [[ "$LOCAL"  =~ ^[a-z0-9._%+=\&-]+$ ]] || die "Conta de e-mail inválida: $LOCAL"
+    [[ "$DOMAIN" =~ ^[a-z0-9.-]+$ && "$DOMAIN" != *..* ]] || die "Domínio inválido: $DOMAIN"
+
+    OWNER=$(awk -F': ' -v d="$DOMAIN" '$1 == d { print $2; exit }' /etc/userdomains)
+    [ -n "$OWNER" ] && [ "$OWNER" != "nobody" ] || die "Domínio $DOMAIN não encontrado em /etc/userdomains"
+
+    local home; home=$(home_of "$OWNER")
+    [ -n "$home" ] || die "Home do usuário $OWNER não encontrada"
+
+    DIR="$home/etc/$DOMAIN"
+    [ -f "$DIR/passwd" ] && awk -F: -v l="$LOCAL" '$1 == l { f = 1 } END { exit !f }' "$DIR/passwd" \
+        || die "A conta $LOCAL@$DOMAIN não existe"
+
+    FLAG="$DIR/.force_pw_$LOCAL"
+}
+
+# Se a senha já foi trocada desde a marcação (hash diferente), remove a flag
+# Uso: still_flagged <arquivo_flag> <caixa>  -> retorna 0 se continua marcada
+still_flagged() {
+    local flag="$1" local_part="$2" stored current
+    [ -e "$flag" ] || return 1
+    stored=$(head -n1 "$flag" 2>/dev/null)
+    [ -n "$stored" ] || return 0
+    current=$(awk -F: -v l="$local_part" '$1 == l { print $2; exit }' "$(dirname "$flag")/shadow" 2>/dev/null)
+    if [ -n "$current" ] && [ "$current" != "$stored" ]; then
+        rm -f "$flag"
+        return 1
+    fi
+    return 0
+}
+
+cmd="${1:-}"
+case "$cmd" in
+    add)
+        [ $# -eq 2 ] || usage
+        resolve "$2"
+        # guarda o hash atual da senha, se ele mudar (troca por qualquer meio), o plugin libera a conta
+        HASH=$(awk -F: -v l="$LOCAL" '$1 == l { print $2; exit }' "$DIR/shadow" 2>/dev/null || true)
+        ( umask 077; printf '%s\n' "$HASH" > "$FLAG" )
+        chown "$OWNER:" "$FLAG"
+        chmod 600 "$FLAG"
+        echo "Marcada: $LOCAL@$DOMAIN (Será necessário trocar a senha no próximo login do webmail)"
+        [ -n "$HASH" ] || echo "Aviso: O hash da senha em $DIR/shadow não foi encontrado, a conta só será liberada trocando a senha pelo Roundcube"
+        ;;
+    remove)
+        [ $# -eq 2 ] || usage
+        resolve "$2"
+        rm -f "$FLAG"
+        echo "Desmarcada: $LOCAL@$DOMAIN"
+        ;;
+    status)
+        [ $# -eq 2 ] || usage
+        resolve "$2"
+        if still_flagged "$FLAG" "$LOCAL"; then echo "$LOCAL@$DOMAIN: MARCADA"; else echo "$LOCAL@$DOMAIN: NÃO MARCADA"; fi
+        ;;
+    list)
+        awk -F': ' '$2 != "" && $2 != "nobody" { print $2 }' /etc/userdomains | sort -u | while read -r owner; do
+            home=$(home_of "$owner") || continue
+            [ -d "$home/etc" ] || continue
+            find "$home/etc" -mindepth 2 -maxdepth 2 -type f -name '.force_pw_*' 2>/dev/null | while read -r f; do
+                domain=$(basename "$(dirname "$f")")
+                local_part=$(basename "$f"); local_part="${local_part#.force_pw_}"
+                still_flagged "$f" "$local_part" || continue   # já trocou a senha: flag removida
+                echo "$local_part@$domain  (Usuário cPanel: $owner)"
+            done
+        done
+        ;;
+    *)
+        usage
+        ;;
+esac
