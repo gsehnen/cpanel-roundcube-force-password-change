@@ -74,9 +74,9 @@ for owner in $(awk -F': ' '$2 != "" && $2 != "nobody" { print $2 }' /etc/userdom
 done
 log "Flags de conta removidas: $n"
 
-# Remove o comando force-pw e os arquivos do projeto
-rm -f /usr/local/sbin/force-pw
-rm -rf "$BACKUP" "$STORE"
-log "Arquivos em $STORE e $BACKUP removidos"
+# Remove os comandos force-pw e force-pw-batch e os arquivos do projeto
+rm -f /usr/local/sbin/force-pw /usr/local/sbin/force-pw-batch
+rm -rf "$BACKUP" "$STORE" /var/log/force_password_change
+log "Arquivos em $STORE, $BACKUP e /var/log/force_password_change removidos"
 
 log "Concluído, o Roundcube vai voltar como antes da instalação do plugin"

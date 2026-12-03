@@ -27,12 +27,13 @@ if [ "$SRC_DIR" != "$STORE" ]; then
     cp -a "$SRC_DIR/." "$STORE/"
     rm -rf "$STORE/test"   # ambiente de teste local, não vai pro servidor
 fi
-chmod 755 "$STORE/install.sh" "$STORE/uninstall.sh" "$STORE/force-pw"
+chmod 755 "$STORE/install.sh" "$STORE/uninstall.sh" "$STORE/force-pw" "$STORE/force-pw-batch"
 
 # guarda a config original do Roundcube (só na primeira vez), para o uninstall.sh
 mkdir -p "$BACKUP"
 [ -f "$BACKUP/config.inc.php.orig" ] || cp -a "$RC/config/config.inc.php" "$BACKUP/config.inc.php.orig"
 ln -sf "$STORE/force-pw" /usr/local/sbin/force-pw
+ln -sf "$STORE/force-pw-batch" /usr/local/sbin/force-pw-batch
 
 # Copia o plugin para o Roundcube
 rm -rf "${RC:?}/plugins/$PLUGIN"
