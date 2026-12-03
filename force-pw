@@ -5,10 +5,15 @@
 #   force-pw remove exemplo@dominio.com   # desmarca
 #   force-pw status exemplo@dominio.com   # mostra se está marcada
 #   force-pw list                         # lista todas as contas marcadas
+#
+# Para marcar várias contas de uma vez, a partir de um arquivo com um e-mail por linha:
+#
+#   force-pw-batch contas.txt --dry-run   # só confere se as contas existem
+#   force-pw-batch contas.txt             # marca, com intervalo entre cada conta (veja force-pw-batch --help)
 set -euo pipefail
 
 die()   { echo "Erro: $*" >&2; exit 1; }
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "Rode como root"
 

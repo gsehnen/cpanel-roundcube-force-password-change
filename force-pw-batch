@@ -13,7 +13,7 @@ SLEEP="${SLEEP:-1}"
 LOG_DIR=/var/log/force_password_change
 
 die()   { echo "Erro: $*" >&2; exit 1; }
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "Rode como root"
 
