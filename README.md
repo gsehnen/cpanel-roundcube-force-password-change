@@ -157,17 +157,20 @@ sudo force-pw status cliente@dominio.com   # mostra se está marcada
 sudo force-pw list                         # lista todas as contas marcadas
 ```
 
-### Marcar várias contas de uma vez
+### Marcar ou desmarcar várias contas de uma vez
 
 Crie um arquivo com um e-mail por linha e use o `force-pw-batch`:
 
 ```bash
-sudo force-pw-batch contas.txt --dry-run   # só confere se as contas existem, não marca nada
-sudo force-pw-batch contas.txt             # confere, pede confirmação e marca, 1s entre cada conta
-SLEEP=0.5 sudo -E force-pw-batch contas.txt   # muda o intervalo
+sudo force-pw-batch contas.txt --dry-run            # só confere as contas e mostra quantas estão marcadas
+sudo force-pw-batch contas.txt                      # confere, pede confirmação e marca, 1s entre cada conta
+sudo force-pw-batch contas.txt --remove --dry-run   # mostra quantas seriam desmarcadas
+sudo force-pw-batch contas.txt --remove             # desmarca as contas da lista
+SLEEP=0.5 sudo -E force-pw-batch contas.txt         # muda o intervalo
 ```
 
-- Antes de marcar, confere todas as contas; as que não existem são listadas e puladas
+- Antes de alterar, confere todas as contas; as que não existem são listadas e puladas
+- No `--remove`, só as contas marcadas são desmarcadas; contas marcadas que não estão na lista não são tocadas
 - Linhas vazias, comentários (`#`) e repetidas são ignoradas; aceita arquivo com CRLF (Windows)
 - Se a linha tiver `;` ou `,`, vale só a primeira coluna, mas prefira mandar pro servidor só os e-mails, sem senhas
 - O resultado de cada conta fica em `/var/log/force_password_change/batch-<data>.log`
@@ -327,7 +330,7 @@ Os testes cobrem:
 ├── install.sh                     # instala / reaplica (também chamado pelo postupcp)
 ├── uninstall.sh                   # desfaz tudo
 ├── force-pw                       # comando para marcar/desmarcar contas
-├── force-pw-batch                 # marca contas em lote a partir de um arquivo
+├── force-pw-batch                 # marca ou desmarca contas em lote a partir de um arquivo
 ├── roundcube-pubkey.asc           # chave PGP oficial do Roundcube
 ├── force_password_change/         # o plugin
 │   ├── force_password_change.php

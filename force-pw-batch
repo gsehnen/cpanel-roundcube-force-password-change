@@ -1,10 +1,12 @@
 #!/bin/bash
-# Marca contas em lote para troca de senha obrigatória, lendo um arquivo com um e-mail por linha
+# Marca ou desmarca contas em lote para troca de senha obrigatória, lendo um arquivo com um e-mail por linha
 #
-#   force-pw-batch contas.txt              # confere a lista, pede confirmação e marca, 1s entre cada conta
-#   force-pw-batch contas.txt --dry-run    # só confere se as contas existem, não marca nada
-#   force-pw-batch contas.txt --yes        # marca sem pedir confirmação
-#   SLEEP=0.5 force-pw-batch contas.txt    # muda o intervalo entre as contas
+#   force-pw-batch contas.txt                     # confere a lista, pede confirmação e marca, 1s entre cada conta
+#   force-pw-batch contas.txt --remove            # desmarca as contas da lista
+#   force-pw-batch contas.txt --dry-run           # só confere as contas e mostra quantas estão marcadas, não altera nada
+#   force-pw-batch contas.txt --remove --dry-run  # mostra quantas seriam desmarcadas
+#   force-pw-batch contas.txt --yes               # não pede confirmação
+#   SLEEP=0.5 force-pw-batch contas.txt           # muda o intervalo entre as contas
 #
 # Linhas vazias, comentários (#) e linhas sem @ são ignoradas; se a linha tiver ; ou , vale só a primeira coluna
 set -uo pipefail
@@ -18,10 +20,12 @@ usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' 
 [ "$(id -u)" -eq 0 ] || die "Rode como root"
 
 list_file=""
+action=add
 dry_run=0
 assume_yes=0
 for arg in "$@"; do
     case "$arg" in
+        --remove)  action=remove ;;
         --dry-run) dry_run=1 ;;
         --yes)     assume_yes=1 ;;
         -h|--help) usage ;;
@@ -32,6 +36,12 @@ done
 [ -n "$list_file" ] || usage
 [ -f "$list_file" ] || die "Arquivo não encontrado: $list_file"
 [[ "$SLEEP" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "SLEEP inválido: $SLEEP"
+
+if [ "$action" = add ]; then
+    verb="Marcar"; done_label="marcadas"
+else
+    verb="Desmarcar"; done_label="desmarcadas"
+fi
 
 FORCE_PW=$(command -v force-pw || echo /opt/force_password_change/force-pw)
 [ -x "$FORCE_PW" ] || die "force-pw não encontrado, rode o install.sh antes"
@@ -48,57 +58,69 @@ mkdir -p "$LOG_DIR"
 log_file="$LOG_DIR/batch-$(date +%Y%m%d-%H%M%S).log"
 log() { echo "$*" | tee -a "$log_file"; }
 
-# 1) confere se todas as contas existem antes de marcar qualquer uma
+# 1) confere todas as contas antes de alterar qualquer uma
 echo "Conferindo $total contas..."
 missing=()
+marked=0
 declare -A skip=()
 for email in "${emails[@]}"; do
     if ! out=$("$FORCE_PW" status "$email" 2>&1); then
         missing+=("$email: ${out#Erro: }")
         skip["$email"]=1
+    elif [[ "$out" == *": MARCADA" ]]; then
+        marked=$((marked + 1))
+    elif [ "$action" = remove ]; then
+        skip["$email"]=1   # não está marcada, não há o que desmarcar
     fi
 done
 
-echo "Contas encontradas: $((total - ${#missing[@]})) de $total"
+found=$((total - ${#missing[@]}))
+echo "Contas encontradas: $found de $total"
+echo "Já marcadas: $marked de $found"
 if [ "${#missing[@]}" -gt 0 ]; then
-    echo "Com problema (não serão marcadas):"
+    echo "Com problema (serão puladas):"
     printf '  %s\n' "${missing[@]}"
 fi
 
+if [ "$action" = add ]; then
+    to_change=$found
+else
+    to_change=$marked
+fi
+
 if [ "$dry_run" -eq 1 ]; then
-    echo "Dry-run: nada foi marcado"
+    echo "Dry-run: seriam $done_label $to_change contas, nada foi alterado"
     exit 0
 fi
 
-to_mark=$((total - ${#missing[@]}))
-[ "$to_mark" -gt 0 ] || die "Nenhuma conta válida para marcar"
+[ "$to_change" -gt 0 ] || { echo "Nenhuma conta para ${verb,,}"; exit 0; }
 
 if [ "$assume_yes" -ne 1 ]; then
-    read -r -p "Marcar $to_mark contas com ${SLEEP}s entre cada uma? [s/N] " answer
-    [[ "$answer" =~ ^[sS]$ ]] || { echo "Cancelado, nada foi marcado"; exit 0; }
+    read -r -p "$verb $to_change contas com ${SLEEP}s entre cada uma? [s/N] " answer
+    [[ "$answer" =~ ^[sS]$ ]] || { echo "Cancelado, nada foi alterado"; exit 0; }
 fi
 
-# 2) marca uma por uma, com intervalo
-log "Início: $(date '+%F %T'), lista $list_file, $to_mark contas, intervalo ${SLEEP}s"
+# 2) altera uma por uma, com intervalo
+log "Início: $(date '+%F %T'), ${verb,,}, lista $list_file, $to_change contas, intervalo ${SLEEP}s"
 ok=0
 failed=()
 i=0
 for email in "${emails[@]}"; do
     [ -n "${skip[$email]:-}" ] && continue
     i=$((i + 1))
-    if out=$("$FORCE_PW" add "$email" 2>&1); then
+    if out=$("$FORCE_PW" "$action" "$email" 2>&1); then
         ok=$((ok + 1))
-        log "[$i/$to_mark] OK    $email"
+        log "[$i/$to_change] OK    $email"
         warning=$(grep "^Aviso:" <<<"$out")
         [ -n "$warning" ] && log "              $warning"
     else
         failed+=("$email: ${out#Erro: }")
-        log "[$i/$to_mark] FALHA $email: ${out#Erro: }"
+        log "[$i/$to_change] FALHA $email: ${out#Erro: }"
     fi
     sleep "$SLEEP"
 done
 
-log "Fim: $(date '+%F %T'), marcadas $ok de $to_mark"
+log "Fim: $(date '+%F %T'), $done_label $ok de $to_change"
 if [ "${#failed[@]}" -gt 0 ]; then
     log "Falharam:"
     printf '  %s\n' "${failed[@]}" | tee -a "$log_file"
