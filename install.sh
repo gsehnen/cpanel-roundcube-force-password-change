@@ -131,7 +131,7 @@ $config['password_driver'] = 'cpanel';
 $config['password_cpanel_host'] = 'localhost';
 $config['password_cpanel_port'] = 2096;
 $config['password_confirm_current'] = true;
-$config['password_minimum_length'] = 8;
+$config['password_minimum_length'] = 12;
 $config['password_require_nonalpha'] = true;
 EOF
     chmod 644 "$PWCONF"

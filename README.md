@@ -89,7 +89,7 @@ Enquanto a troca está pendente, todas as telas do Roundcube (e-mail, escrever, 
 | Comando **`force-pw`** | Marca e desmarca contas (`/usr/local/sbin/force-pw`). |
 | Hook em `/scripts/postupcp` | Reinstala os plugins depois de cada atualização do cPanel. |
 
-**Efeito colateral bom:** todos os usuários do webmail passam a ter a opção **Configurações → Senha** dentro do Roundcube. A troca exige a senha atual, no mínimo 8 caracteres e pelo menos um número ou símbolo, além das regras de força de senha do próprio cPanel.
+**Efeito colateral bom:** todos os usuários do webmail passam a ter a opção **Configurações → Senha** dentro do Roundcube. A troca exige a senha atual, no mínimo 12 caracteres e pelo menos um número e um símbolo, além das regras de força de senha do próprio cPanel.
 
 ---
 

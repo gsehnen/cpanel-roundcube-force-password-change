@@ -4,7 +4,7 @@ $config['password_driver'] = 'dovecot_passwdfile';
 $config['password_dovecot_passwdfile_path'] = '/srv/data/users';
 $config['password_algorithm'] = 'clear';
 $config['password_confirm_current'] = true;
-$config['password_minimum_length'] = 8;
+$config['password_minimum_length'] = 12;
 $config['password_require_nonalpha'] = true;
 $config['force_password_change_path'] = '/srv/data/flags/%d/.force_pw_%l';
 // "shadow" no formato do cPanel (caixa:hash:...), um arquivo por domínio
