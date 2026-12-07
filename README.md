@@ -266,6 +266,23 @@ sudo find /var/cpanel/sessions -name 'conta@dominio:XXXX*' -delete
 
 Depois, limpe os cookies do site no navegador.
 
+### Troca de senha pelo Roundcube falha com "cURL error 51"
+
+**Sintoma:** ninguém consegue salvar a senha nova no Roundcube, e o `errors.log` do usuário cPanel mostra:
+
+```
+Password plugin: Failed to post to https://localhost:2096/execute/Email/passwd_pop: cURL error 51: SSL: no alternative certificate subject name matches target host name 'localhost'
+```
+
+**Causa:** a partir do Roundcube 1.7 o driver `cpanel` valida o certificado, e o certificado do cPanel não inclui o nome `localhost`. No 1.6 o driver não validava, por isso funcionava antes da atualização.
+
+**Correção:** o `install.sh` grava `$config['password_http_client'] = ['verify' => false];` na config do plugin password. A conexão é só com o próprio servidor, então não sai para a rede. Se a config foi criada por uma versão antiga do instalador, rode o `install.sh` de novo. Para conferir:
+
+```bash
+grep password_http_client /usr/local/cpanel/base/3rdparty/roundcube/plugins/password/config.inc.php
+grep -h "cURL error" /home/*/logs/roundcube/errors.log | tail
+```
+
 ### "Authentication failed" no Roundcube depois de trocar a senha pelo cPanel
 
 É normal: o Roundcube que estava aberto guardou a senha antiga. Saia e entre de novo com a senha nova.

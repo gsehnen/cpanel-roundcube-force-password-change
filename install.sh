@@ -130,6 +130,10 @@ $config['password_driver'] = 'cpanel';
 // API do cPanel sempre no próprio servidor (não depende do host da sessão IMAP)
 $config['password_cpanel_host'] = 'localhost';
 $config['password_cpanel_port'] = 2096;
+// A conexão é com o próprio servidor (localhost), e o certificado do cPanel não inclui o nome localhost
+// A partir do Roundcube 1.7 o driver valida o certificado e a troca falha com "cURL error 51"
+// O driver do 1.6 já não validava; no 1.6 esta opção é ignorada
+$config['password_http_client'] = ['verify' => false];
 $config['password_confirm_current'] = true;
 $config['password_minimum_length'] = 12;
 $config['password_require_nonalpha'] = true;
@@ -173,6 +177,17 @@ chmod 755 "$HOOK"
 if ! grep -q "$MARK" "$HOOK"; then
     printf '\n%s\n[ -x %s/install.sh ] && %s/install.sh || true\n' "$MARK" "$STORE" "$STORE" >> "$HOOK"
     log "Hook adicionado em $HOOK"
+fi
+
+# Confere se o Roundcube consegue falar com a API do cPanel usada na troca de senha
+code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 https://localhost:2096/execute/Email/passwd_pop 2>/dev/null || true)
+if [ -z "$code" ] || [ "$code" = 000 ]; then
+    log "AVISO: Sem resposta de https://localhost:2096, a troca de senha pelo Roundcube vai falhar, não marque contas antes de resolver"
+else
+    log "API do cPanel em localhost:2096 respondendo (HTTP $code)"
+fi
+if ! grep -q "password_http_client" "$PWCONF" 2>/dev/null; then
+    log "AVISO: $PWCONF não tem password_http_client, no Roundcube 1.7 ou superior a troca de senha pode falhar com cURL error 51"
 fi
 
 log "Plugin force_password_change instalado, Use: force-pw add exemplo@dominio.com"
